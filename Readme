@@ -1,0 +1,22 @@
+Able to use via ANY LINUX, powershell if correct tools installed
+STEP BY STEP GUIDE FOR POWERSHEL--------------------
+Open WPS in admin
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Current
+(OPTIONAL BUT RECOMMENDED) winget install Microsoft.WindowsTerminal --silent --accept-package-agreements --accept-source-agreements
+winget install Python.Python.3 --silent --accept-package-agreements --accept-source-agreements
+(OPTIONAL BUT RECOMMENDED) winget install Git.Git --silent --accept-package-agreements --accept-source-agreements
+INSTALL WSL (ubuntu/kali)
+wsl --install
+wsl --set-default-version 2
+
+!!!!!WSL COMMANDS!!!!!
+sudo -s (makes u root)
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y build-essential curl git wget unzip
+sudo apt install -y python3 python3-pip python3-tk
+python3 -m pip install --upgrade pip
+nano kclient.py (paste the script from "kclientpython" press Ctrl + O, Ctrl + X
+chmod +x kclient.py
+Run client: ./kclient.py
+connect to THIS LINK.!!!!WITHOUT THIS THE MESSENGER ISNT GONNA WORK!!!!
+!!!!!!!!!!!!tcp://kmessenger.a.pinggy.link:25077!!!!!!!!!!!!!!!!
