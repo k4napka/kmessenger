@@ -1,4 +1,4 @@
-Able to use via ANY LINUX, powershell if correct tools installed
+Able to use via ANY LINUX, for windows wsl is required.
 STEP BY STEP GUIDE FOR POWERSHEL--------------------
 Open WPS in admin
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Current
