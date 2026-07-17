@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+import socket
+import threading
+import tkinter as tk
+from tkinter import messagebox, scrolledtext
+import re
+
+class ChatClient:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("KMessenger // Secure Chat Client")
+        self.root.geometry("480x600")
+        self.root.configure(bg="#121824")
+        
+        self.client_socket = None
+        self.nickname = ""
+        self.running = True
+
+        self.setup_ui()
+
+    def setup_ui(self):
+        header_lbl = tk.Label(self.root, text="K M E S S E N G E R", font=("Helvetica", 14, "bold"), bg="#121824", fg="#00ffcc")
+        header_lbl.pack(pady=(15, 5))
+
+        conn_frame = tk.LabelFrame(self.root, text="  CONNECTION PORTAL  ", bg="#1a233a", fg="#00ffcc", font=("Courier", 10, "bold"), bd=2, relief="flat")
+        conn_frame.pack(fill="x", padx=20, pady=10)
+
+        tk.Label(conn_frame, text="Paste Address Link:", bg="#1a233a", fg="#a0aec0", font=("Arial", 9)).grid(row=0, column=0, padx=8, pady=5, sticky="e")
+        self.quick_entry = tk.Entry(conn_frame, bg="#0f172a", fg="#ffffff", insertbackground="#00ffcc", font=("Arial", 10), bd=1, relief="solid")
+        self.quick_entry.grid(row=0, column=1, columnspan=2, padx=8, pady=5, sticky="we")
+        self.quick_entry.insert(0, "tcp://")
+
+        tk.Label(conn_frame, text="Your Nickname:", bg="#1a233a", fg="#a0aec0", font=("Arial", 9)).grid(row=1, column=0, padx=8, pady=5, sticky="e")
+        self.nick_entry = tk.Entry(conn_frame, bg="#0f172a", fg="#ffffff", insertbackground="#00ffcc", font=("Arial", 10), bd=1, relief="solid")
+        self.nick_entry.grid(row=1, column=1, padx=8, pady=5, sticky="w")
+        self.nick_entry.insert(0, "User")
+
+        self.connect_btn = tk.Button(conn_frame, text="CONNECT", command=self.parse_and_connect, bg="#00ffcc", fg="#121824", activebackground="#00cc99", activeforeground="#121824", font=("Helvetica", 9, "bold"), bd=0, cursor="hand2")
+        self.connect_btn.grid(row=1, column=2, padx=8, pady=5, sticky="we")
+
+        conn_frame.columnconfigure(1, weight=1)
+
+        chat_frame = tk.Frame(self.root, bg="#121824")
+        chat_frame.pack(fill="both", expand=True, padx=20, pady=5)
+
+        self.chat_area = scrolledtext.ScrolledText(chat_frame, wrap=tk.WORD, state='disabled', bg="#0f172a", fg="#e2e8f0", font=("Consolas", 10), bd=1, relief="solid")
+        self.chat_area.pack(fill="both", expand=True)
+
+        input_frame = tk.Frame(self.root, bg="#121824")
+        input_frame.pack(fill="x", padx=20, pady=(10, 20))
+
+        self.msg_entry = tk.Entry(input_frame, bg="#0f172a", fg="#ffffff", insertbackground="#00ffcc", font=("Arial", 11), bd=1, relief="solid")
+        self.msg_entry.pack(side="left", fill="x", expand=True, ipady=6)
+        self.msg_entry.bind("<Return>", self.send_message)
+        self.msg_entry.config(state="disabled")
+
+        self.send_btn = tk.Button(input_frame, text="SEND", command=self.send_message, bg="#3b82f6", fg="#ffffff", activebackground="#2563eb", activeforeground="#ffffff", font=("Helvetica", 9, "bold"), bd=0, padx=15, cursor="hand2")
+        self.send_btn.pack(side="right", padx=(8, 0), ipady=4)
+        self.send_btn.config(state="disabled")
+
+    def log(self, text):
+        # Safely schedules text updates onto the main execution thread
+        self.root.after(0, self._unsafe_log, text)
+
+    def _unsafe_log(self, text):
+        self.chat_area.config(state='normal')
+        self.chat_area.insert(tk.END, text + "\n")
+        self.chat_area.see(tk.END)
+        self.chat_area.config(state='disabled')
+
+    def parse_and_connect(self):
+        raw_input = self.quick_entry.get().strip()
+        self.nickname = self.nick_entry.get().strip()
+
+        if not raw_input or not self.nickname:
+            messagebox.showerror("Validation Error", "Please fill in both fields.")
+            return
+
+        cleaned_address = raw_input.replace("tcp://", "")
+        match = re.search(r"([^:/]+):(\d+)", cleaned_address)
+        if not match:
+            messagebox.showerror("Parsing Error", "Format must match 'host:port' or 'tcp://host:port'")
+            return
+
+        host = match.group(1)
+        try:
+            port = int(match.group(2))
+        except ValueError:
+            messagebox.showerror("Error", "Invalid Port.")
+            return
+
+        self.connect_to_server(host, port)
+
+    def connect_to_server(self, host, port):
+        self.log(f"[*] Locating host: {host}:{port}...")
+        try:
+            self.client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.client_socket.connect((host, port))
+            
+            receiver_thread = threading.Thread(target=self.receive_messages)
+            receiver_thread.daemon = True
+            receiver_thread.start()
+
+            self.msg_entry.config(state="normal")
+            self.send_btn.config(state="normal")
+            self.connect_btn.config(state="disabled", bg="#2d3748", fg="#718096")
+            self.quick_entry.config(state="disabled")
+            self.nick_entry.config(state="disabled")
+
+        except Exception as e:
+            self.log(f"[X] Failed connection setup.")
+            messagebox.showerror("Connection Failed", f"Could not reach host.\n\nError: {e}")
+
+    def receive_messages(self):
+        while self.running:
+            try:
+                message = self.client_socket.recv(1024).decode('utf-8')
+                if not message:
+                    break
+                
+                if message == 'NICKNAME_REQUEST':
+                    self.client_socket.send(self.nickname.encode('utf-8'))
+                else:
+                    self.log(message)
+            except Exception:
+                break
+
+        self.log("\n[-] Disconnected from the server.")
+        self.root.after(0, self.cleanup)
+
+    def send_message(self, event=None):
+        msg = self.msg_entry.get().strip()
+        if msg and self.client_socket:
+            try:
+                # Send just the raw message string; let server format it
+                self.client_socket.send(msg.encode('utf-8'))
+                self.msg_entry.delete(0, tk.END)
+            except Exception as e:
+                self.log(f"[X] Delivery failure: {e}")
+
+    def cleanup(self):
+        self.running = False
+        if self.client_socket:
+            try:
+                self.client_socket.close()
+            except:
+                pass
+            self.client_socket = None
+        self.connect_btn.config(state="normal", bg="#00ffcc", fg="#121824")
+        self.quick_entry.config(state="normal")
+        self.nick_entry.config(state="normal")
+        self.msg_entry.config(state="disabled")
+        self.send_btn.config(state="disabled")
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    client = ChatClient(root)
+    root.protocol("WM_DELETE_WINDOW", lambda: (client.cleanup(), root.destroy()))
+    root.mainloop()
